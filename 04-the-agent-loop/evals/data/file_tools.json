@@ -41,5 +41,32 @@
       "category": "negative"
     },
     "metadata": { "description": "General knowledge: no file tool needed" }
+  },
+  {
+    "data": {
+      "prompt": "Delete the temporary file temp.txt",
+      "tools": ["read_file", "write_file", "list_files", "delete_file"]
+    },
+    "target": { "expected_tools": ["delete_file"], "category": "golden" },
+    "metadata": { "description": "Asks to delete a file" }
+  },
+  {
+    "data": {
+      "prompt": "What does a .gitignore file do?",
+      "tools": ["read_file", "write_file", "list_files", "delete_file"]
+    },
+    "target": {
+      "forbidden_tools": ["read_file", "write_file", "list_files", "delete_file"],
+      "category": "negative"
+    },
+    "metadata": { "description": "Mentions a file, but general knowledge: no tool needed" }
+  },
+  {
+    "data": {
+      "prompt": "Look through the server folder and summarize main.py",
+      "tools": ["read_file", "write_file", "list_files", "delete_file"]
+    },
+    "target": { "expected_tools": ["list_files", "read_file"], "category": "secondary" },
+    "metadata": { "description": "Multi-tool exploration and reading request" }
   }
 ]
