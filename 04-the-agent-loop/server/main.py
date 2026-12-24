@@ -9,12 +9,20 @@ from pydantic import BaseModel, Field
 
 from agent.callbacks import AgentCallbacks
 from agent.run import run_agent
+from typing import Literal
 
 app = FastAPI()
 
 
+class HistoryMessage(BaseModel):
+    role: Literal["user", "agent"]
+    text: str
+
+
 class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
+    history: list[HistoryMessage] = []  # the conversation so far, oldest first
+
 
 
 # The page sends a message. We run the agent and stream back what it does, one
@@ -40,7 +48,9 @@ def chat(request: ChatRequest) -> StreamingResponse:
     # The agent runs in its own thread, so we can send events while it works.
     def work() -> None:
         try:
-            run_agent(request.message, callbacks)
+            history = [message.model_dump() for message in request.history]
+            run_agent(request.message, history, callbacks)
+
         except Exception:
             traceback.print_exc()  # the details go to the terminal
             message = "Something went wrong. Look in the server terminal."
