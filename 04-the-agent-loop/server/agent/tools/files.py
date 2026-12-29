@@ -95,6 +95,11 @@ read_file_tool = Tool(
     execute=read_file,
 )
 
+def file_exists(args: WriteFileArgs) -> bool:
+    """Require approval only when write_file would replace an existing file."""
+    return safe_path(args.path).exists()
+
+
 write_file_tool = Tool(
     name="write_file",
     description=(
@@ -103,6 +108,7 @@ write_file_tool = Tool(
     ),
     args=WriteFileArgs,
     execute=write_file,
+    needs_approval=file_exists,
 )
 
 append_file_tool = Tool(

@@ -16,7 +16,13 @@ class Tool:
     description: str
     args: type[BaseModel]
     execute: Callable[[BaseModel], str]
-    needs_approval: bool = False
+    needs_approval: bool | Callable[[BaseModel], bool] = False
+
+    def requires_approval(self, checked_args: BaseModel) -> bool:
+        """Return whether executing this tool with the given arguments requires approval."""
+        if callable(self.needs_approval):
+            return self.needs_approval(checked_args)
+        return self.needs_approval
 
     # What the model sees: the name, the description and the schema, never the code.
     def definition(self) -> dict:

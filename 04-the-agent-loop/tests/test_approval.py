@@ -38,9 +38,42 @@ def test_the_person_sees_exactly_what_will_run():
         asked.append((name, args))
         return False
 
-    execute_tool("write_file", {"path": "a.txt", "content": "Hello"}, approve=approve)
+    execute_tool("write_file", {"path": "todo.txt", "content": "Hello"}, approve=approve)
 
-    assert asked == [("write_file", {"path": "a.txt", "content": "Hello"})]
+    assert asked == [("write_file", {"path": "todo.txt", "content": "Hello"})]
+
+
+def test_write_file_asks_approval_only_when_replacing(workspace):
+    asked = []
+
+    def approve(name, args):
+        asked.append((name, args))
+        return False
+
+    # Creating a new file runs without asking.
+    created = execute_tool(
+        "write_file", {"path": "notes/new.txt", "content": "first"}, approve=approve
+    )
+    assert "Wrote" in created
+    assert asked == []
+    assert (workspace / "notes" / "new.txt").read_text() == "first"
+
+    # Overwriting an existing file asks first, and denial keeps original content.
+    denied = execute_tool(
+        "write_file", {"path": "notes/new.txt", "content": "second"}, approve=approve
+    )
+    assert denied == DENIED
+    assert asked == [("write_file", {"path": "notes/new.txt", "content": "second"})]
+    assert (workspace / "notes" / "new.txt").read_text() == "first"
+
+    # Approving lets the overwrite happen.
+    allowed = execute_tool(
+        "write_file",
+        {"path": "notes/new.txt", "content": "second"},
+        approve=lambda name, args: True,
+    )
+    assert "Wrote" in allowed
+    assert (workspace / "notes" / "new.txt").read_text() == "second"
 
 
 def test_reading_never_asks():

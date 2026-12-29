@@ -31,13 +31,13 @@ def execute_tool(
     except ValidationError as error:
         return f"Invalid arguments for {name}: {error}"
 
-    # Risky tools wait here until a person answers.
-    if tool.needs_approval and not approve(name, checked_args.model_dump()):
-        return DENIED
-
-    # A tool that fails must not crash the agent. We tell the model what went
-    # wrong instead, so it can try something else or explain it to the user.
+    # Risky tools wait here until a person answers. Checked inside try/except so
+    # any path-validation error from a conditional check is returned cleanly.
     try:
+        if tool.requires_approval(checked_args) and not approve(
+            name, checked_args.model_dump()
+        ):
+            return DENIED
         return str(tool.execute(checked_args))
     except Exception as error:
         return f"Error running {name}: {error}"
