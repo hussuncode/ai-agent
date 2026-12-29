@@ -70,6 +70,16 @@ def append_file(args: AppendFileArgs) -> str:
         handle.write(args.content)
     return f"Appended {len(args.content)} characters to {args.path}"
 
+class DeleteFileArgs(BaseModel):
+    path: str = Field(description="The file, relative to the workspace")
+
+
+def delete_file(args: DeleteFileArgs) -> str:
+    file = safe_path(args.path)
+    if not file.is_file():
+        return f"There is no file called {args.path}"
+    file.unlink()
+    return f"Deleted {args.path}"
 
 list_files_tool = Tool(
     name="list_files",
@@ -103,4 +113,12 @@ append_file_tool = Tool(
     ),
     args=AppendFileArgs,
     execute=append_file,
+)
+
+delete_file_tool = Tool(
+    name="delete_file",
+    description="Delete one file in the workspace. This can't be undone",
+    args=DeleteFileArgs,
+    execute=delete_file,
+    needs_approval=True,
 )

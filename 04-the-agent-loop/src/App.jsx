@@ -27,6 +27,72 @@ async function askAgent(message, history, onEvent) {
   }
 }
 
+async function sendApproval(id, approved) {
+  const response = await fetch(`/api/approvals/${id}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ approved }),
+  })
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}))
+    throw new Error(body.detail ?? body.error ?? 'Could not send approval.')
+  }
+}
+
+function ApprovalCard({ message, onRespond }) {
+  const [submitting, setSubmitting] = useState(false)
+  const entries = Object.entries(message.args ?? {})
+
+  async function choose(approved) {
+    if (submitting || message.decision !== null) return
+    setSubmitting(true)
+    try {
+      await onRespond(message.id, approved)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="message approval">
+      <p className="approval-title">
+        Allow <code>{message.name}</code>?
+      </p>
+
+      {entries.length > 0 && (
+        <dl className="approval-args">
+          {entries.map(([key, value]) => (
+            <div key={key} className="approval-arg">
+              <dt>{key}</dt>
+              <dd>
+                <pre>{typeof value === 'string' ? value : JSON.stringify(value, null, 2)}</pre>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+
+      {message.decision === null ? (
+        <div className="approval-actions">
+          <button type="button" disabled={submitting} onClick={() => choose(true)}>
+            Allow
+          </button>
+          <button
+            type="button"
+            className="secondary"
+            disabled={submitting}
+            onClick={() => choose(false)}
+          >
+            Deny
+          </button>
+        </div>
+      ) : (
+        <p className="approval-status">{message.decision ? 'Allowed' : 'Denied'}</p>
+      )}
+    </div>
+  )
+}
+
 export default function App() {
   const [messages, setMessages] = useState([]) // what the page shows
   const [draft, setDraft] = useState('') // what is typed in the box
@@ -48,7 +114,24 @@ export default function App() {
   function handleEvent(event) {
     if (event.type === 'token') addText(event.text)
     if (event.type === 'tool_start') addMessage('tool', `Using ${event.name}`)
+    if (event.type === 'approval') {
+      setMessages((current) => [
+        ...current,
+        { role: 'approval', id: event.id, name: event.name, args: event.args, decision: null },
+      ])
+    }
     if (event.type === 'error') addMessage('error', event.error)
+  }
+
+  async function handleApproval(id, approved) {
+    try {
+      await sendApproval(id, approved)
+      setMessages((current) =>
+        current.map((msg) => (msg.role === 'approval' && msg.id === id ? { ...msg, decision: approved } : msg))
+      )
+    } catch (error) {
+      addMessage('error', error.message)
+    }
   }
 
   async function handleSubmit(event) {
@@ -78,11 +161,15 @@ export default function App() {
 
       <div className="messages" aria-live="polite">
         {messages.length === 0 && <p className="hint">Send a message to start.</p>}
-        {messages.map((message, index) => (
-          <p key={index} className={`message ${message.role}`}>
-            {message.text}
-          </p>
-        ))}
+        {messages.map((message, index) =>
+          message.role === 'approval' ? (
+            <ApprovalCard key={message.id} message={message} onRespond={handleApproval} />
+          ) : (
+            <p key={index} className={`message ${message.role}`}>
+              {message.text}
+            </p>
+          )
+        )}
         {waiting && !writing && <p className="hint">Waiting for the model…</p>}
       </div>
 

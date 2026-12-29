@@ -2,16 +2,22 @@ import json
 import queue
 import threading
 import traceback
+import uuid
+from typing import Literal
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from agent.callbacks import AgentCallbacks
 from agent.run import run_agent
-from typing import Literal
 
 app = FastAPI()
+APPROVAL_SECONDS = 300  # no answer in 5 minutes means no
+
+# The questions waiting for a person, by id. Each has a queue for the answer.
+waiting: dict[str, queue.Queue] = {}
+
 
 
 class HistoryMessage(BaseModel):
@@ -23,7 +29,8 @@ class ChatRequest(BaseModel):
     message: str = Field(min_length=1)
     history: list[HistoryMessage] = []  # the conversation so far, oldest first
 
-
+class Approval(BaseModel):
+    approved: bool
 
 # The page sends a message. We run the agent and stream back what it does, one
 # JSON event per line, so the page can show the answer as it is written:
@@ -34,6 +41,18 @@ class ChatRequest(BaseModel):
 @app.post("/api/chat")
 def chat(request: ChatRequest) -> StreamingResponse:
     events = queue.Queue()  # the agent puts events in, the response takes them out
+        # Asks the page, then waits. Only the agent's own thread stops here.
+    def ask_person(name: str, args: dict) -> bool:
+        approval_id = uuid.uuid4().hex
+        answer = waiting[approval_id] = queue.Queue()
+        events.put({"type": "approval", "id": approval_id, "name": name, "args": args})
+        try:
+            return answer.get(timeout=APPROVAL_SECONDS)
+        except queue.Empty:
+            return False
+        finally:
+            waiting.pop(approval_id, None)
+
 
     callbacks = AgentCallbacks(
         on_token=lambda text: events.put({"type": "token", "text": text}),
@@ -43,6 +62,7 @@ def chat(request: ChatRequest) -> StreamingResponse:
         on_tool_call_end=lambda name, result: events.put(
             {"type": "tool_end", "name": name, "result": result}
         ),
+        on_approval=ask_person,
     )
 
     # The agent runs in its own thread, so we can send events while it works.
@@ -72,3 +92,12 @@ def chat(request: ChatRequest) -> StreamingResponse:
 def unexpected_error(request: Request, error: Exception) -> JSONResponse:
     message = "Something went wrong. Look in the server terminal."
     return JSONResponse(status_code=500, content={"error": message})
+
+# The person clicked Allow or Deny. pop() means each question is answered once.
+@app.post("/api/approvals/{approval_id}")
+def answer_approval(approval_id: str, approval: Approval) -> dict:
+    answer = waiting.pop(approval_id, None)
+    if answer is None:
+        raise HTTPException(404, "This question was already answered, or it ran out of time.")
+    answer.put(approval.approved)
+    return {"ok": True}

@@ -1,9 +1,11 @@
 import pytest
 
-from agent.execute_tool import execute_tool
+from agent.execute_tool import execute_tool as ask_and_execute
 from agent.tools import files
 
-
+# These tests are about the files, so the answer is always yes.
+def execute_tool(name: str, args: dict) -> str:
+    return ask_and_execute(name, args, approve=lambda name, args: True)
 # Each test gets its own empty workspace, so no test touches your real one.
 @pytest.fixture(autouse=True)
 def workspace(tmp_path, monkeypatch):
@@ -54,6 +56,8 @@ def test_cannot_leave_the_workspace(workspace, path):
     assert "outside the workspace" in execute_tool("write_file", {"path": path, "content": "x"})
     assert "outside the workspace" in execute_tool("append_file", {"path": path, "content": "x"})
     assert secret.read_text() == "the key"
+    assert "outside the workspace" in execute_tool("delete_file", {"path": path})
+
 
 
 def test_cannot_leave_through_a_link(workspace):

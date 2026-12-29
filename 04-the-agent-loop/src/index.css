@@ -69,6 +69,62 @@ h1 {
   content: '⚙ ';
 }
 
+.approval {
+  align-self: flex-start;
+  width: 100%;
+  background: #fff;
+  border: 1px solid #d6d3cd;
+}
+
+.approval-title {
+  margin: 0 0 0.5rem;
+  font-weight: 600;
+}
+
+.approval-args {
+  margin: 0 0 0.75rem;
+}
+
+.approval-arg + .approval-arg {
+  margin-top: 0.5rem;
+}
+
+.approval-args dt {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #66635e;
+}
+
+.approval-args dd {
+  margin: 0.2rem 0 0;
+}
+
+.approval-args pre {
+  margin: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.4rem;
+  background: #f4f3f1;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.approval-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.approval-actions button.secondary {
+  background: #fff;
+  color: #1a1a1a;
+}
+
+.approval-status {
+  margin: 0;
+  font-size: 0.875rem;
+  color: #66635e;
+}
+
 .hint {
   margin: 0;
   color: #66635e;
