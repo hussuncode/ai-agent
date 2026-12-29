@@ -7,9 +7,12 @@ from lmnr import Laminar, observe
 
 from agent.callbacks import AgentCallbacks
 from agent.execute_tool import execute_tool
-from agent.prompt import SYSTEM_PROMPT
+from agent.prompt import SYSTEM_PROMPT, SUMMARY_PROMPT
 from agent.tools import TOOLS
 from agent.tools.tool import Tool
+from agent.context import clear_old_results, shorten_history
+
+
 
 MODEL = "gemini-3.5-flash-lite"
 
@@ -108,6 +111,18 @@ def history_to_steps(history: list[dict]) -> list[dict]:
     return steps
 
 @observe()
+# One extra call to the model, with no tools, to shorten a long conversation.
+@observe(span_type="LLM")
+def summarise(messages: list[dict]) -> str:
+    print(f"  summarising {len(messages)} old messages", flush=True)
+    response = client.interactions.create(
+        model=MODEL,
+        system_instruction=SUMMARY_PROMPT,
+        input="\n\n".join(f"{message['role']}: {message['text']}" for message in messages),
+        store=False,
+    )
+    return response.output_text or ""
+
 @observe()
 def run_agent(
     user_message: str,
@@ -118,12 +133,13 @@ def run_agent(
     callbacks = callbacks or AgentCallbacks()
     # The conversation so far, as a list of steps: the earlier messages, then
     # this one. Tool calls from earlier turns aren't kept, only what was said.
-    steps = history_to_steps(history or [])
+    steps = history_to_steps(shorten_history(history or [], summarise))
     steps.append({"type": "user_input", "content": [{"type": "text", "text": user_message}]})
     answer = ""
 
 
     for _ in range(MAX_ROUNDS):
+        steps = clear_old_results(steps)
         new_steps, status = stream_model(steps, tools, callbacks)
         steps += new_steps  # keep what the model said, tool requests included
         answer += "".join(

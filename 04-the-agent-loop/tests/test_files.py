@@ -20,6 +20,14 @@ def test_write_then_read(workspace):
     assert execute_tool("read_file", {"path": "notes/today.txt"}) == "Hello"
 
 
+def test_append_file_adds_without_replacing(workspace):
+    execute_tool("write_file", {"path": "notes/todo.txt", "content": "1. Buy milk\n"})
+    result = execute_tool("append_file", {"path": "notes/todo.txt", "content": "2. Water the plants\n"})
+
+    assert "Appended" in result
+    assert (workspace / "notes" / "todo.txt").read_text() == "1. Buy milk\n2. Water the plants\n"
+
+
 def test_list_marks_folders(workspace):
     (workspace / "notes").mkdir()
     (workspace / "config.json").write_text("{}")
@@ -44,6 +52,7 @@ def test_cannot_leave_the_workspace(workspace, path):
 
     assert "outside the workspace" in execute_tool("read_file", {"path": path})
     assert "outside the workspace" in execute_tool("write_file", {"path": path, "content": "x"})
+    assert "outside the workspace" in execute_tool("append_file", {"path": path, "content": "x"})
     assert secret.read_text() == "the key"
 
 
